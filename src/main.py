@@ -1,7 +1,22 @@
-# Sélecteur de test : écrire le nom d'un fichier de tests/ (sans .py)
-# Choix : "test_servo", "test_buzzer", "test_oled",
-#         "test_ldr", "test_pir", "test_matrix"
-TEST = "test_encoder"
+# main.py -- Point d'entrée de SafeBox
+# Mettre TEST = None pour lancer le coffre, ou le nom d'un test (ex. "test_servo") pour lancer ce test.
+TEST = None
 
-print("Lancement de", TEST)
-__import__("tests." + TEST)  # importer le module exécute le test
+if TEST:
+    print("Lancement de", TEST)
+    __import__("tests." + TEST)
+else:
+    import time
+    from encoder import Molette
+    from safebox import SafeBox
+
+    molette = Molette()
+    coffre = SafeBox()
+    try:
+        while True:
+            evenement = molette.lire()
+            if evenement:
+                coffre.traiter(evenement)
+            time.sleep_ms(1)
+    except KeyboardInterrupt:
+        print("\nArrêt de SafeBox")
