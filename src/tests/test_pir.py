@@ -3,9 +3,8 @@ from machine import Pin
 import time
 
 pir = Pin(Pin.board.A2, Pin.IN)
-
-print("Stabilisation du PIR (30 s environ)...")
-time.sleep(30)  # le PIR donne des lectures fausses juste après la mise sous tension
+print("Stabilisation du PIR (30 s), ne bougez pas devant le capteur...")
+time.sleep(30)
 print("Prêt. Passez la main devant le capteur (Ctrl+C pour arrêter)")
 
 etat_precedent = None
