@@ -4,150 +4,49 @@
 **Équipe :** Akli Tamani, Alphousseiny Konaté
 **Plateforme :** Arduino Nano ESP32 (ABX00083), MicroPython
 
-## Description
+## But du projet
 
-Coffre qui s'ouvre avec un code à 4 chiffres entré à l'encodeur rotatif. Il comprend :
+SafeBox est un petit coffre-fort qui s'ouvre avec un code à 4 chiffres entré à l'aide d'une molette. Il protège des objets personnels dans un espace partagé : il se verrouille avec un servomoteur, bloque la saisie après 3 mauvais codes et déclenche une alarme si quelqu'un passe la main dans le coffre alors qu'il est verrouillé.
 
-- un encodeur rotatif (molette : saisie du code, réveil du coffre, verrouillage) ;
-- un détecteur de mouvement PIR placé **dans** le coffre (détection d'effraction) ;
-- un servomoteur SG90 (loquet) ;
-- un écran OLED SSD1306 (composant nouveau) ;
-- une matrice DEL 8x8 (icônes d'état) ;
-- une DEL RGB (rouge = verrouillé, vert = ouvert) ;
-- un buzzer actif (bips et alarme) ;
-- une alarme et un blocage après 3 échecs.
+## Fonctions principales
+
+- **Ouverture par code** : on tourne la molette pour choisir chaque chiffre et on appuie pour le valider. Le bon code (1 2 3 4 par défaut) ouvre le loquet.
+- **Verrouillage** : un appui long sur la molette referme le loquet.
+- **Protection contre la force brute** : après 3 mauvais codes, la saisie est bloquée 30 s.
+- **Détection d'effraction** : le PIR, placé dans le coffre, déclenche l'alarme s'il détecte un mouvement pendant que le coffre est verrouillé. Seul le bon code l'arrête ; 3 mauvais codes pendant l'alarme bloquent aussi la saisie 30 s.
+- **Affichage** : l'écran OLED montre le code saisi, les essais restants et les messages ; la matrice 8x8 montre une icône (cadenas fermé, ouvert, croix, alerte).
+- **Robustesse** : autotest au démarrage, reconnexion automatique de l'OLED, le coffre continue de fonctionner si un affichage est débranché.
 
 ## Livrables
 
-- [Livrable 1 : Plan de projet](docs/L1-SafeBox-Plan-de-projet.docx) (version remise le 25 novembre)
+- [Livrable 1 : plan de projet](docs/L1-SafeBox-Plan-de-projet.docx) (version remise le 25 novembre)
 - [Livrable 1, version 2 : plan mis à jour](docs/L1-SafeBox-Plan-de-projet-v2.docx) (2 décembre : changements, scénarios, itérations)
 - Livrable 2 : tests séparés des composants dans [`src/tests/`](src/tests/)
+- Livrable 3 : système intégré (machine à états, gestion non bloquante) dans [`src/`](src/)
 
 | Test | Composant | Responsable |
 |---|---|---|
 | `test_oled.py` | Écran OLED SSD1306 (composant nouveau) | Akli |
 | `test_servo.py` | Servomoteur SG90 | Akli |
 | `test_buzzer.py` | Buzzer actif | Akli |
-| `test_ldr.py` | Photorésistance (retirée du projet final, voir « Changements ») | Alphousseiny |
+| `test_encoder.py` | Encodeur rotatif (molette) | Akli |
+| `test_i2c.py` | Diagnostic du bus I2C (recherche de l'OLED) | Akli |
 | `test_pir.py` | Détecteur de mouvement PIR | Alphousseiny |
 | `test_matrix.py` | Matrice DEL 8x8 | Alphousseiny |
-| `test_encoder.py` | Encodeur rotatif (molette) | Akli |
-
-## Scénarios du MVP
-
-Code secret par défaut : **1 2 3 4** (défini dans `config.py`). Un code changé est sauvegardé dans `code.txt` sur la carte et survit à un redémarrage.
-
-États du coffre : `FERMÉ`, `SAISIE`, `OUVERT`, `BLOQUÉ`, `ALARME`, `ADMIN`.
-
-| Priorité | Scénario | Pourquoi |
-|---|---|---|
-| 1 | Ouverture du coffre | Fonction principale ; utilise presque tous les composants |
-| 2 | Mauvais code et blocage | Cas limite exigé par l'énoncé |
-| 3 | Effraction | Seule raison d'être du PIR (capteur numérique) |
-| 4 | Changer le mot de passe | Fonction de produit ; réutilise la saisie du scénario 1 |
-
-### Scénario 1 : ouverture du coffre (happy path) – priorité 1
-
-| # | État | Action de l'utilisateur | Réaction du coffre |
-|---|---|---|---|
-| 1 | FERMÉ | Aucune | OLED, matrice et DEL éteints · servo à 0° (verrouillé) |
-| 2 | FERMÉ → SAISIE | Tourne la molette | OLED : `Code: _ _ _ _` · matrice : cadenas fermé · DEL rouge |
-| 3 | SAISIE | Entre **1**, **2**, **3** (tourner + appui court) | Bip court à chaque chiffre · OLED : `Code: * * * _` |
-| 4 | SAISIE | Entre **4** | Vérification du code |
-| 5 | SAISIE → OUVERT | Aucune | 2 bips · servo à 90° · matrice : cadenas ouvert · DEL verte · OLED : `Ouvert` |
-| 6 | OUVERT | Ouvre la porte, prend ses objets | Le PIR détecte la main : le coffre reste ouvert |
-| 7 | OUVERT → FERMÉ | Referme la porte, puis appui long | Servo à 0° · cadenas fermé · DEL rouge · OLED : `Verrouillé` |
-
-**Résultat attendu :** le coffre s'ouvre seulement avec le bon code et se reverrouille à la demande.
-
-### Scénario 2 : mauvais code (cas limite) – priorité 2
-
-Code entré : **0 0 0 0**, trois fois.
-
-| # | État | Action de l'utilisateur | Réaction du coffre |
-|---|---|---|---|
-| 1 | FERMÉ | Aucune | Tout éteint · servo à 0° |
-| 2 | FERMÉ → SAISIE | Tourne la molette | OLED : `Code: _ _ _ _` · cadenas fermé · DEL rouge |
-| 3 | SAISIE | Entre **0 0 0 0** | Bip long · matrice : ✖ · OLED : `Code refusé – 2 essais` |
-| 4 | SAISIE | Entre **0 0 0 0** (2ᵉ fois) | Bip long · OLED : `Code refusé – 1 essai` |
-| 5 | SAISIE → BLOQUÉ | Entre **0 0 0 0** (3ᵉ fois) | 3 bips · DEL rouge clignotante · OLED : `Bloqué 30 s` |
-| 6 | BLOQUÉ | Tourne la molette | Ignoré |
-| 7 | BLOQUÉ → SAISIE | Attend 30 s | OLED : `Code: _ _ _ _` · 3 essais rétablis |
-
-**Résultat attendu :** le servo reste à 0° pendant toute la séquence ; après 3 échecs, la saisie est bloquée 30 s.
-
-### Scénario 3 : effraction – priorité 3
-
-| # | État | Action de l'utilisateur | Réaction du coffre |
-|---|---|---|---|
-| 1 | FERMÉ | Coffre verrouillé, aucune action | Tout éteint · servo à 0° |
-| 2 | FERMÉ → ALARME | Force la porte et passe la main dedans | Le PIR détecte un mouvement : buzzer continu · DEL rouge clignotante · OLED : `EFFRACTION !` |
-| 3 | ALARME | Tourne la molette | OLED : `Code: _ _ _ _` (l'alarme continue) |
-| 4 | ALARME → FERMÉ | Entre le bon code | Alarme arrêtée · OLED : `Alarme désactivée` · le coffre reste verrouillé |
-
-**Résultat attendu :** tout mouvement dans un coffre verrouillé déclenche l'alarme, que seul le bon code arrête.
-
-### Scénario 4 : changer le mot de passe – priorité 4
-
-Code actuel : **1 2 3 4** · nouveau code : **4 7 2 9**.
-
-| # | État | Action de l'utilisateur | Réaction du coffre |
-|---|---|---|---|
-| 1 | FERMÉ → OUVERT | Entre le code actuel (1 2 3 4) | Le coffre s'ouvre (scénario 1) |
-| 2 | OUVERT → ADMIN | Appui long de 3 s sur la molette | 1 bip · DEL jaune · OLED : `Nouveau code: _ _ _ _` |
-| 3 | ADMIN | Entre **4 7 2 9** | OLED : `Confirmer: _ _ _ _` |
-| 4 | ADMIN | Entre **4 7 2 9** à nouveau | 2 bips · OLED : `Code changé` · code sauvegardé dans `code.txt` |
-| 5 | ADMIN → OUVERT | Aucune | Retour à l'état ouvert ; un appui long reverrouille |
-| 4b | ADMIN → OUVERT | Confirmation différente (ex. 4 7 2 8) | Bip long · OLED : `Codes différents` · l'ancien code est gardé |
-
-**Résultat attendu :** le nouveau code ouvre le coffre, l'ancien ne fonctionne plus, et le changement survit à un redémarrage.
-
-### Composants utilisés par scénario
-
-| Composant | Scénario 1 | Scénario 2 | Scénario 3 | Scénario 4 |
-|---|---|---|---|---|
-| Encodeur rotatif | ✔ | ✔ | ✔ | ✔ |
-| OLED (composant nouveau) | ✔ | ✔ | ✔ | ✔ |
-| Matrice 8x8 | ✔ | ✔ | | ✔ |
-| DEL RGB | ✔ | ✔ | ✔ | ✔ |
-| Buzzer | ✔ | ✔ | ✔ | ✔ |
-| Servo SG90 | ✔ | | | ✔ |
-| PIR (dans le coffre) | ✔ | | ✔ | |
-
-### Hors MVP (si le temps le permet)
-
-- Reverrouillage automatique après 10 s sans mouvement dans le coffre
-- Saisie abandonnée : retour à l'état FERMÉ après 10 s sans action
-- Délai de stabilisation du PIR au démarrage
-
-## Plan de travail (progression itérative)
-
-Chaque itération ajoute une fonction qui marche de bout en bout. L'équipe ne pouvant pas se voir avant le 9 décembre, chacun teste ses modules sur sa carte et les pousse sur GitHub ; l'intégration se fait sur le montage complet. Une itération est terminée quand le code est testé sur la carte, poussé, et noté dans le journal des contributions.
-
-| Itération | Date | Résultat visible |
-|---|---|---|
-| 1 | jeu. 3 déc. | Scénario 1 en console : le code 1234 entré à la molette affiche « OUVERT » |
-| 2 | ven. 4 déc. | Scénario 1 complet : servo, OLED, DEL, buzzer et matrice suivent l'état |
-| 3 | sam. 5 déc. | Scénario 2 : blocage après 3 mauvais codes |
-| 4 | dim. 6 déc. | Scénario 3 : alarme en cas d'effraction |
-| 5 | lun. 7 déc. | Scénarios 1 à 3 enchaînés · boîte et essai du loquet |
-| 6 | mar. 8 déc. | Premier test complet filmé |
-| **L3** | **mer. 9 déc.** | **Démo des scénarios 1 à 3** |
-| 7 | après le L3 | Scénario 4 : changer le mot de passe |
-| 8 | après le L3 | Intégration dans la maquette |
+| `test_ldr.py` | Photorésistance (retirée du projet final, voir « Changements ») | Alphousseiny |
 
 ## Matériel
 
-| Composant | Rôle | Source |
-|---|---|---|
-| Arduino Nano ESP32 (ABX00083) | Microcontrôleur | Kit personnel |
-| Écran OLED 0,91" 128x32 (SSD1306, I2C 0x3C) | Affichage principal — **composant nouveau** | Armoire |
-| Matrice DEL 8x8 (HT16K33, I2C 0x70) | Icônes d'état | Armoire |
-| Détecteur de mouvement PIR (Keyestudio) | Capteur numérique : mouvement dans le coffre (effraction) | Armoire |
-| Encodeur rotatif KY-040 avec bouton | Saisie du code, réveil, verrouillage | Armoire |
-| Servomoteur SG90 | Loquet (PWM 50 Hz) | Armoire |
-| Buzzer actif (Keyestudio) | Bips et alarme | Armoire |
-| DEL RGB (anode commune) | État visuel | Kit personnel |
+| Composant | Rôle |
+|---|---|
+| Arduino Nano ESP32 (ABX00083) | Microcontrôleur |
+| Encodeur rotatif KY-040 avec bouton | Saisie du code, verrouillage (capteur accepté comme analogique par l'enseignant) |
+| Détecteur de mouvement PIR (Keyestudio) | Capteur numérique : mouvement dans le coffre |
+| Écran OLED 0,91" 128x32 (SSD1306, I2C 0x3C) | Affichage principal — **composant nouveau** |
+| Matrice DEL 8x8 (HT16K33, I2C 0x70) | Icônes d'état |
+| Servomoteur SG90 | Loquet (sortie PWM 50 Hz) |
+| Buzzer actif (Keyestudio) | Bips et alarme (sortie numérique) |
+| Condensateur électrolytique (facultatif) | Stabilise l'alimentation 5 V du servo |
 
 Pilote externe : `src/lib/ssd1306.py` (pilote officiel de micropython-lib).
 
@@ -155,36 +54,97 @@ Pilote externe : `src/lib/ssd1306.py` (pilote officiel de micropython-lib).
 
 | Composant | Signal | Broche ESP32 | Alimentation |
 |---|---|---|---|
-| OLED | SDA / SCL | A4 / A5 | 3V3 |
-| Matrice 8x8 | SDA / SCL | A4 / A5 (bus partagé avec l'OLED) | comme à l'E2 |
-| PIR | S (OUT) | A2 | VBUS (5 V) |
+| Encodeur | CLK / DT / SW | D2 / D3 / D4 | 3V3 |
+| OLED | SDA / SCL (SCK) | A4 / A5 (bus I2C 0) | 3V3 |
+| Matrice 8x8 | SDA / SCL | A6 / A7 (bus I2C 1) — A4 / A5 aussi accepté | comme à l'E2 |
 | Servo SG90 | orange (signal) | D5 | VBUS (5 V), fil rouge |
 | Buzzer actif | S | D6 | 3V3 |
-| DEL RGB | R / G | D7 / D8 | broche commune sur 3V3 |
-| Encodeur rotatif | CLK / DT / SW | D2 / D3 / D4 | 3V3 |
+| PIR | S (OUT) | A2 | VBUS (5 V) |
 
-Toutes les masses sont communes (GND). Seuls le servo et le PIR sont sur VBUS ; l'OLED ne doit jamais être branché sur VBUS.
-
-## Changements depuis le plan (L1)
-
-- **Photorésistance retirée.** Le PIR est déplacé à l'intérieur du coffre : il détecte une main quand le coffre est verrouillé (effraction) et sert au reverrouillage automatique.
-- **Encodeur rotatif** : compté comme capteur analogique, avec l'accord de l'enseignant (2 décembre 2026). Il réveille aussi le coffre (rôle tenu avant par le PIR).
-- **Composant nouveau : écran OLED SSD1306** (la matrice 8x8 avait déjà été vue en classe).
-- **Code par défaut : 1 2 3 4**, modifiable par l'utilisateur (scénario 4) et sauvegardé dans `code.txt`.
-- **État VEILLE renommé FERMÉ** : c'est l'état de base du coffre verrouillé.
+Toutes les masses sont communes (GND). Seuls le servo et le PIR sont sur VBUS : l'OLED ne doit jamais être branché en 5 V. Le programme cherche l'OLED et la matrice sur les deux bus I2C et prend celui où ils répondent.
 
 ## Installation
 
-_À compléter._
+1. Installer VS Code et l'extension **Pymakr**.
+2. Flasher MicroPython sur l'Arduino Nano ESP32 (si ce n'est pas déjà fait).
+3. Cloner le dépôt : `git clone https://github.com/L3gendairy/safebox-420-314-A26.git`
+4. Ouvrir le dépôt dans VS Code. Le dossier `src/` est un projet Pymakr nommé **SafeBox**.
+5. Brancher la carte en USB, puis dans Pymakr : **Connect device**, puis **Sync project to device** (copie `src/` sur la carte, `lib/` compris).
+6. Dans le terminal Pymakr, appuyer sur **Ctrl+D** pour redémarrer la carte.
+
+Une fois les fichiers sur la carte, SafeBox démarre seul à chaque mise sous tension (alimentation USB), même sans ordinateur.
 
 ## Utilisation
 
-_À compléter._
+**Démarrage.** La carte fait un autotest et l'affiche dans la console (OLED, matrice, molette), puis l'écran affiche `Autotest OK` et le coffre passe à l'état `FERMÉ`. Le PIR a besoin de 30 s pour se stabiliser : l'alarme n'est pas active pendant ce délai.
+
+**Ouvrir le coffre.**
+
+1. Tourner la molette : l'écran affiche `Code: 0 _ _ _`.
+2. Tourner jusqu'au chiffre voulu, puis appui court pour le valider. Recommencer pour les 4 chiffres.
+3. Avec le bon code, le servo tourne à 90°, la matrice affiche le cadenas ouvert et l'écran `Ouvert`.
+4. Refermer la porte, puis **appui long** (1 s) : le servo revient à 0°.
+
+Un appui long pendant la saisie efface les chiffres entrés.
+
+**Mauvais code.** Chaque mauvais code enlève un essai (`Essais: 2`, puis `1`). Au 3ᵉ, le coffre passe à l'état `BLOQUÉ` pendant 30 s, la molette est ignorée, puis les 3 essais sont rétablis.
+
+**Effraction.** Si le PIR détecte un mouvement pendant que le coffre est verrouillé, le buzzer sonne et l'écran affiche `EFFRACTION !`. Tourner la molette puis entrer le bon code arrête l'alarme ; le coffre reste verrouillé et les essais reviennent à 3. Trois mauvais codes pendant l'alarme bloquent la saisie 30 s (l'alarme continue).
+
+**Mode test.** Dans `src/main.py`, `TEST = "test_servo"` (ou un autre nom de `tests/`) lance seulement ce test ; `TEST = None` lance le coffre.
+
+### États du coffre
+
+| État | Servo | Ce que fait le coffre |
+|---|---|---|
+| `FERMÉ` | 0° (verrouillé) | Au repos, écran éteint, attend la molette |
+| `SAISIE` | 0° | Lecture du code, essais restants affichés |
+| `OUVERT` | 90° | Coffre ouvert ; appui long pour verrouiller |
+| `BLOQUÉ` | 0° | 30 s de blocage après 3 mauvais codes |
+| `ALARME` | 0° | Effraction : buzzer, seul le bon code l'arrête |
+
+### Organisation du code (`src/`)
+
+| Fichier | Rôle |
+|---|---|
+| `main.py` | Autotest, création des modules, boucle principale ; arrêt propre avec Ctrl+C |
+| `safebox.py` | Machine à états : seul module qui décide |
+| `config.py` | Broches, code par défaut, délais |
+| `encoder.py` | Molette (rotation lue par interruption, appui court ou long) |
+| `display.py` | OLED (reconnexion automatique) |
+| `matrix.py` | Matrice 8x8 (icônes) |
+| `lock.py` | Servo (angle → impulsion PWM) |
+| `feedback.py` | Buzzer (bips et alarme non bloquants) |
+| `presence.py` | PIR (délai de stabilisation au démarrage) |
+
+Aucun `sleep()` long n'est utilisé dans la boucle : tous les délais (bips, blocage, messages) sont gérés avec `ticks_ms()` et `ticks_diff()`.
 
 ## Limites connues
 
-_À compléter._
+- **Code fixe** : le code 1234 est défini dans `config.py`. Le changement de code par l'utilisateur (mode administrateur, prévu au plan) n'est pas implanté.
+- **Pas de reverrouillage automatique** : il faut un appui long pour verrouiller ; le verrouillage après 10 s sans mouvement (prévu au plan) n'est pas implanté.
+- **Le coffre ne sait pas si la porte est fermée** : depuis le retrait de la photorésistance, rien ne détecte la porte. Il faut la refermer avant l'appui long, sinon le pêne ne s'engage pas.
+- **PIR** : il détecte le mouvement et non la présence, et il lui faut 30 s pour se stabiliser au démarrage.
+- **OLED** : la police intégrée n'a pas d'accents (`Code refuse`, `BLOQUE`).
+- **Servo** : sans le condensateur, un pic de courant au démarrage du servo peut faire redémarrer la carte.
+- **Sécurité** : le code est stocké en clair sur la carte ; ce coffre est un prototype pédagogique.
+
+## Changements depuis le plan (L1)
+
+- **Photorésistance retirée.** Le PIR est déplacé à l'intérieur du coffre et détecte l'effraction.
+- **Encodeur rotatif** : compté comme capteur analogique, avec l'accord de l'enseignant (2 décembre 2026). Il réveille aussi le coffre.
+- **Composant nouveau : écran OLED SSD1306** (la matrice 8x8 avait déjà été vue en classe).
+- **DEL RGB retirée** : l'état est indiqué par l'OLED, la matrice et le buzzer.
+- **Code par défaut : 1 2 3 4.**
+- **État VEILLE renommé FERMÉ** : c'est l'état de base du coffre verrouillé.
 
 ## Utilisation de l'IA
 
-_À compléter._
+L'équipe a utilisé l'assistant IA **Claude** (Anthropic) pendant le projet pour :
+
+- rédiger et mettre en forme le plan de projet (livrable 1) et ce README ;
+- proposer des idées de projet, la machine à états et les scénarios ;
+- écrire une partie du code (modules du coffre et tests), que l'équipe a testé sur la carte, corrigé et intégré ;
+- diagnostiquer des problèmes de branchement (bus I2C de l'OLED, broches de l'encodeur).
+
+Les choix de conception (retrait de la photorésistance, PIR dans le coffre, code par défaut, règles d'essais), le montage, les tests sur le matériel et la maquette ont été faits par l'équipe. Chaque membre doit pouvoir expliquer et modifier l'ensemble du code.
