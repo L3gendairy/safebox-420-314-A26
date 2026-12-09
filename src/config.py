@@ -23,3 +23,6 @@ INVERSER_RANGEES = True   # mettre False si l'icône apparaît à l'envers
 BROCHE_PIR = "A2"
 STABILISATION_PIR_MS = 30000   # lectures ignorées au démarrage (30 à 60 s)
 INACTIVITE_MS = 10000          # sans mouvement pendant ce délai : coffre inactif
+
+# Alarme
+DELAI_APRES_ALARME_MS = 6000   # ignore le PIR après l'arrêt de l'alarme (sa sortie reste à 1 environ 5 s)
