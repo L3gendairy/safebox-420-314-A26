@@ -58,7 +58,7 @@ Pilote externe : `src/lib/ssd1306.py` (pilote officiel de micropython-lib).
 | OLED | SDA / SCL (SCK) | A4 / A5 (bus I2C 0) | 3V3 |
 | Matrice 8x8 | SDA / SCL | A6 / A7 (bus I2C 1) — A4 / A5 aussi accepté | comme à l'E2 |
 | Servo SG90 | orange (signal) | D5 | VBUS (5 V), fil rouge |
-| Buzzer actif | S | D6 | 3V3 |
+| Buzzer actif | S | D6 | VBUS (5 V) pour plus de volume |
 | PIR | S (OUT) | A2 | VBUS (5 V) |
 
 Toutes les masses sont communes (GND). Seuls le servo et le PIR sont sur VBUS : l'OLED ne doit jamais être branché en 5 V. Le programme cherche l'OLED et la matrice sur les deux bus I2C et prend celui où ils répondent.
