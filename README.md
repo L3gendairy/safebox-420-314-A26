@@ -61,10 +61,7 @@ Pilote externe : `src/lib/ssd1306.py` (pilote officiel de micropython-lib).
 | Buzzer actif | S | D6 | VBUS (5 V) pour plus de volume |
 | PIR | S (OUT) | A2 | VBUS (5 V) |
 
-Toutes les masses sont communes (GND). Seuls le servo et le PIR sont sur VBUS : l'OLED ne doit jamais être branché en 5 V. Le programme cherche l'OLED et la matrice sur les deux bus I2C et prend celui où ils répondent.
-
-## Installation
-
+Toutes les masses sont communes (GND). Seuls le servo, le PIR et le buzzer sont sur VBUS : l'OLED ne doit jamais être branché en 5 V. Le programme cherche l'OLED et la matrice sur les deux bus I2C et prend celui où ils répondent.
 1. Installer VS Code et l'extension **Pymakr**.
 2. Flasher MicroPython sur l'Arduino Nano ESP32 (si ce n'est pas déjà fait).
 3. Cloner le dépôt : `git clone https://github.com/L3gendairy/safebox-420-314-A26.git`
