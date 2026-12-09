@@ -1,4 +1,5 @@
 # encoder.py -- Molette (encodeur rotatif KY-040) : rotation, appui court, appui long
+# La rotation est lue par interruption : aucun cran n'est perdu, même pendant que l'OLED se met à jour.
 from machine import Pin
 import time
 
@@ -18,24 +19,34 @@ class Molette:
         self.clk = Pin(getattr(Pin.board, config.BROCHE_CLK), Pin.IN, Pin.PULL_UP)
         self.dt = Pin(getattr(Pin.board, config.BROCHE_DT), Pin.IN, Pin.PULL_UP)
         self.bouton = Pin(getattr(Pin.board, config.BROCHE_SW), Pin.IN, Pin.PULL_UP)
-        self.dernier_clk = self.clk.value()
+        self.crans = 0                  # crans comptés par l'interruption (+ droite, - gauche)
+        self.dernier_cran = 0
         self.etat_bouton = 1            # 1 = relâché, 0 = enfoncé
         self.dernier_changement = 0
         self.debut_appui = 0
+        # Interruption sur le front descendant de CLK : un cran
+        self.clk.irq(trigger=Pin.IRQ_FALLING, handler=self._cran)
+
+    def _cran(self, broche):
+        """Appelée automatiquement à chaque cran (interruption) : doit rester très courte."""
+        maintenant = time.ticks_ms()
+        if time.ticks_diff(maintenant, self.dernier_cran) < 3:   # anti-rebond du contact
+            return
+        self.dernier_cran = maintenant
+        if self.dt.value() == 1:          # même règle que le test de la molette
+            self.crans += 1
+        else:
+            self.crans -= 1
 
     def lire(self):
         """Retourne un événement (TOURNE_DROITE, TOURNE_GAUCHE, APPUI_COURT, APPUI_LONG) ou None."""
-        # Rotation : un cran = un front descendant sur CLK
-        etat_clk = self.clk.value()
-        evenement = None
-        if etat_clk != self.dernier_clk and etat_clk == 0:
-            if self.dt.value() != etat_clk:
-                evenement = TOURNE_DROITE
-            else:
-                evenement = TOURNE_GAUCHE
-        self.dernier_clk = etat_clk
-        if evenement:
-            return evenement
+        # Rotation : on consomme un cran à la fois
+        if self.crans > 0:
+            self.crans -= 1
+            return TOURNE_DROITE
+        if self.crans < 0:
+            self.crans += 1
+            return TOURNE_GAUCHE
 
         # Bouton : anti-rebond, puis durée de l'appui au relâchement
         lecture = self.bouton.value()
