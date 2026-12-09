@@ -18,3 +18,8 @@ BROCHE_MATRICE_SDA = "A4"
 BROCHE_MATRICE_SCL = "A5"
 ADRESSE_MATRICE = 0x70
 INVERSER_RANGEES = True   # mettre False si l'icône apparaît à l'envers
+
+# Détecteur de mouvement PIR (dans le coffre)
+BROCHE_PIR = "A2"
+STABILISATION_PIR_MS = 30000   # lectures ignorées au démarrage (30 à 60 s)
+INACTIVITE_MS = 10000          # sans mouvement pendant ce délai : coffre inactif
