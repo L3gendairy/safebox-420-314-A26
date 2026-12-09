@@ -29,6 +29,7 @@ class SafeBox:
         self.debut_blocage = 0
         self.fin_message = None     # moment où effacer un message temporaire
         self.saisie_alarme = False  # True quand on entre le code pendant l'alarme
+        self.debut_blocage_alarme = None  # compte à rebours pendant l'alarme (plus d'essais)
         self.dernier_affichage = None
 
         self.lock.verrouiller()
@@ -62,6 +63,7 @@ class SafeBox:
         elif nouvel_etat == ALARME:
             self.lock.verrouiller()
             self.saisie_alarme = False
+            self.debut_blocage_alarme = None
             self.chiffre = 0
             self.saisie = ""
             self.feedback.demarrer_alarme()
@@ -149,7 +151,7 @@ class SafeBox:
             self.essais = config.ESSAIS_MAX
             self.aller_a(OUVERT)
         else:
-            self.essais -= 1
+            self.essais = max(self.essais - 1, 0)
             if self.essais <= 0:
                 self.aller_a(BLOQUE)
             else:
@@ -175,6 +177,22 @@ class SafeBox:
             print("Bloqué :", reste, "s")
 
     def etat_alarme(self, evenement):
+        # Plus d'essais pendant l'alarme : compte à rebours, la molette est ignorée
+        if self.debut_blocage_alarme is not None:
+            ecoule = time.ticks_diff(time.ticks_ms(), self.debut_blocage_alarme) // 1000
+            reste = config.BLOCAGE_S - ecoule
+            if reste <= 0:
+                self.debut_blocage_alarme = None
+                self.essais = config.ESSAIS_MAX
+                self.saisie = ""
+                self.chiffre = 0
+                self.afficher_saisie("ALARME - Code:")
+            elif reste != self.dernier_affichage:
+                self.dernier_affichage = reste
+                self.display.afficher("EFFRACTION !", "BLOQUE", "Attendez " + str(reste) + " s")
+                print("Alarme bloquée :", reste, "s")
+            return
+
         if evenement is None:
             return
         if not self.saisie_alarme:
@@ -185,9 +203,16 @@ class SafeBox:
         if code is None:
             self.afficher_saisie("ALARME - Code:")
         elif code == self.code_secret:
+            self.essais = config.ESSAIS_MAX   # alarme désactivée : 3 essais rétablis
             self.feedback.arreter_alarme()
             self.aller_a(FERME)
             self.message("Alarme", "desactivee")
         else:
-            self.afficher_saisie("ALARME - Code:")
-            print("Mauvais code, l'alarme continue")
+            self.essais -= 1
+            print("Mauvais code, l'alarme continue. Essais :", max(self.essais, 0))
+            if self.essais <= 0:
+                self.essais = 0
+                self.debut_blocage_alarme = time.ticks_ms()   # compte à rebours
+                self.dernier_affichage = None
+            else:
+                self.afficher_saisie("ALARME - Code:")

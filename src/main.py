@@ -21,12 +21,19 @@ else:
     print("\n===== SafeBox : autotest au démarrage =====")
     i2c = I2C(0, sda=Pin(getattr(Pin.board, config.BROCHE_SDA)),
               scl=Pin(getattr(Pin.board, config.BROCHE_SCL)), freq=config.FREQ_I2C)
-    print("Adresses I2C (A4/A5) :", [hex(a) for a in i2c.scan()])
+    print("Adresses I2C (A4/A5, OLED) :", [hex(a) for a in i2c.scan()])
+    i2c_matrice = I2C(1, sda=Pin(getattr(Pin.board, config.BROCHE_SDA_MATRICE)),
+                      scl=Pin(getattr(Pin.board, config.BROCHE_SCL_MATRICE)), freq=config.FREQ_I2C)
+    print("Adresses I2C (A6/A7, matrice) :", [hex(a) for a in i2c_matrice.scan()])
+    # La matrice peut être sur A6/A7 (son bus) ou sur A4/A5 (avec l'OLED) : on prend celui où elle répond
+    if config.ADRESSE_MATRICE not in i2c_matrice.scan() and config.ADRESSE_MATRICE in i2c.scan():
+        i2c_matrice = i2c
+        print("Matrice trouvée sur A4/A5")
 
     molette = Molette()
     feedback = Feedback()
     display = Display(i2c)
-    matrice = Matrix(i2c)
+    matrice = Matrix(i2c_matrice)
     lock = Lock()
     presence = Presence()
 
@@ -49,4 +56,8 @@ else:
     except KeyboardInterrupt:
         print("\nArrêt de SafeBox")
     finally:
-        feedback.eteindre()
+        # Arrêt propre : on éteint tout ce qui reste allumé
+        feedback.eteindre()     # buzzer
+        matrice.effacer()       # matrice 8x8
+        display.eteindre()      # OLED
+        print("Tout est éteint")

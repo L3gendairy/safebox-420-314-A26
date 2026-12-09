@@ -12,14 +12,18 @@ BROCHE_SW = "D4"
 ANTI_REBOND_MS = 30
 APPUI_LONG_MS = 1000
 
-# --- Bus I2C (OLED 0x3C + matrice 0x70 sur les mêmes fils) ---
+# --- Bus I2C de l'OLED (bus 0) ---
 BROCHE_SDA = "A4"
 BROCHE_SCL = "A5"
 FREQ_I2C = 100_000
 ADRESSE_OLED = 0x3C
 ADRESSE_MATRICE = 0x70
-BROCHE_SDA_OLED = "A6"           # 2e bus possible pour l'OLED
+BROCHE_SDA_OLED = "A6"           # 2e bus essayé si l'OLED n'est pas sur A4/A5
 BROCHE_SCL_OLED = "A7"
+
+# --- Matrice 8x8 sur son propre bus I2C (bus 1) ---
+BROCHE_SDA_MATRICE = "A6"
+BROCHE_SCL_MATRICE = "A7"
 MATRICE_INVERSER_RANGEES = True   # False si les icônes sont à l'envers
 
 # --- Sorties ---
