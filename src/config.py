@@ -12,3 +12,9 @@ LONGUEUR_CODE = 4
 # Bouton de la molette
 ANTI_REBOND_MS = 30      # ignore les rebonds mécaniques
 APPUI_LONG_MS = 1000     # au-delà : appui long
+
+# Matrice DEL 8x8 (HT16K33, I2C bus 0)
+BROCHE_MATRICE_SDA = "A4"
+BROCHE_MATRICE_SCL = "A5"
+ADRESSE_MATRICE = 0x70
+INVERSER_RANGEES = True   # mettre False si l'icône apparaît à l'envers
