@@ -6,7 +6,7 @@ from machine import Pin, I2C
 ADRESSE_MATRICE = 0x70
 INVERSER_RANGEES = True  # mettre False si le cadenas apparaît à l'envers
 
-i2c = I2C(0, sda=Pin(Pin.board.A6), scl=Pin(Pin.board.A7), freq=100_000)
+i2c = I2C(0, sda=Pin(Pin.board.A4), scl=Pin(Pin.board.A5), freq=100_000)
 
 CADENAS_FERME = [
     0b00111100,

@@ -24,13 +24,13 @@ BROCHE_SCL_OLED = "A7"
 # --- Matrice 8x8 sur son propre bus I2C (bus 1) ---
 BROCHE_SDA_MATRICE = "A6"
 BROCHE_SCL_MATRICE = "A7"
-MATRICE_INVERSER_RANGEES = True   # False si les icônes sont à l'envers
+MATRICE_INVERSER_RANGEES = False   # False si les icônes sont à l'envers
 
 # --- Sorties ---
 BROCHE_SERVO = "D5"
 BROCHE_BUZZER = "D6"
-ANGLE_VERROUILLE = 0
-ANGLE_OUVERT = 90
+ANGLE_VERROUILLE = 90
+ANGLE_OUVERT = 0
 
 # --- PIR (dans le coffre) ---
 BROCHE_PIR = "A2"
